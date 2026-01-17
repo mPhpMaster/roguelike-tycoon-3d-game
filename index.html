@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Roguelike Tycoon 3D</title>
+    <meta rel="icon" href="favicon.png" type="image/png">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        #ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* TOP BAR - Controls & File Operations */
+        #topBar {
+            height: 70px;
+            background: linear-gradient(to bottom, rgba(20, 20, 40, 0.98), rgba(26, 26, 46, 0.95));
+            backdrop-filter: blur(12px);
+            border-bottom: 2px solid rgba(74, 158, 255, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            gap: 20px;
+            z-index: 100;
+            pointer-events: auto;
+            flex-shrink: 0;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        }
+
+        .topbar-section {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .topbar-title {
+            font-size: 24px;
+            color: #4a9eff;
+            text-shadow: 0 2px 8px rgba(74, 158, 255, 0.5);
+            font-weight: bold;
+            user-select: none;
+        }
+
+        /* MIDDLE SECTION */
+        #middleSection {
+            display: flex;
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* BOTTOM BAR - Stats & Log */
+        #bottomBar {
+            height: 120px;
+            background: linear-gradient(to top, rgba(20, 20, 40, 0.98), rgba(26, 26, 46, 0.95));
+            backdrop-filter: blur(12px);
+            border-top: 2px solid rgba(74, 158, 255, 0.6);
+            display: flex;
+            gap: 20px;
+            padding: 15px 20px;
+            z-index: 100;
+            pointer-events: auto;
+            flex-shrink: 0;
+            box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Stats Section */
+        #statsSection {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+            min-width: 400px;
+        }
+
+        .stat-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: #9ab3d4;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #FFD700;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+            transition: all 0.3s ease;
+        }
+
+        .stat-value.health {
+            color: #ff6b6b;
+        }
+
+        .stat-value.day {
+            color: #4a9eff;
+            font-size: 20px;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                transform: scale(1);
+            }
+
+            50% {
+                transform: scale(1.05);
+            }
+        }
+
+        /* Game Log */
+        #gameLog {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(74, 158, 255, 0.3);
+            border-radius: 8px;
+            padding: 8px 12px;
+            overflow-y: auto;
+            font-size: 11px;
+            max-height: 90px;
+            display: flex;
+            flex-direction: column-reverse;
+        }
+
+        #logContainer {
+            flex: 1;
+            position: relative;
+            display: flex;
+            align-items: stretch;
+        }
+
+        .log-toggle {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            background: rgba(74, 158, 255, 0.9);
+            color: #fff;
+            border: 1px solid rgba(74, 158, 255, 0.6);
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-size: 11px;
+            cursor: pointer;
+            pointer-events: auto;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        #bottomBar.log-expanded {
+            height: 40vh;
+        }
+
+        #bottomBar.log-expanded #gameLog {
+            max-height: none;
+            height: 100%;
+            font-size: 12px;
+        }
+
+        .log-entry {
+            color: #b0d4ff;
+            margin: 2px 0;
+            padding: 2px 0;
+            border-bottom: 1px solid rgba(74, 158, 255, 0.2);
+            font-size: 10px;
+        }
+
+        .log-entry:last-child {
+            border-bottom: none;
+        }
+
+        .log-entry.build {
+            color: #4a9eff;
+        }
+
+        .log-entry.error {
+            color: #ff6b6b;
+        }
+
+        .log-entry.success {
+            color: #32CD32;
+        }
+
+        /* SIDEBAR - Menu Buttons with Auto-hide */
+        #sidebar {
+            position: absolute;
+            left: -280px;
+            top: 0;
+            width: 320px;
+            height: 100%;
+            background: linear-gradient(to right, rgba(15, 15, 35, 0.98) 0%, rgba(25, 25, 50, 0.95) 100%);
+            border-right: 2px solid rgba(74, 158, 255, 0.6);
+            padding: 15px 12px;
+            overflow-y: auto;
+            z-index: 50;
+            pointer-events: auto;
+            box-shadow: 8px 0 32px rgba(0, 0, 0, 0.5);
+            transition: left 0.3s ease;
+        }
+
+        #sidebar:hover,
+        #sidebar.show {
+            left: 0;
+        }
+
+        #sidebar::after {
+            content: '▶';
+            position: absolute;
+            right: -30px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: linear-gradient(135deg, rgba(42, 74, 122, 0.9) 0%, rgba(58, 90, 154, 0.9) 100%);
+            padding: 10px 8px;
+            border-radius: 0 8px 8px 0;
+            border: 2px solid rgba(74, 158, 255, 0.6);
+            border-left: none;
+            color: #4a9eff;
+            font-size: 12px;
+            cursor: pointer;
+            pointer-events: auto;
+        }
+
+        #sidebar:hover::after {
+            content: '◀';
+        }
+
+        #sidebar h2 {
+            font-size: 16px;
+            color: #4a9eff;
+            margin: 0 0 15px 0;
+            text-shadow: 0 2px 8px rgba(74, 158, 255, 0.4);
+            user-select: none;
+        }
+
+        .sidebar-button {
+            display: block;
+            width: 100%;
+            padding: 12px 14px;
+            margin: 8px 0;
+            background: linear-gradient(135deg, rgba(42, 74, 122, 0.8) 0%, rgba(58, 90, 154, 0.8) 100%);
+            border: 2px solid rgba(74, 158, 255, 0.5);
+            color: #fff;
+            cursor: pointer;
+            border-radius: 8px;
+            font-family: 'Segoe UI', sans-serif;
+            font-size: 12px;
+            font-weight: 600;
+            transition: all 0.3s;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .sidebar-button:hover:not(:disabled) {
+            background: linear-gradient(135deg, rgba(74, 158, 255, 0.9) 0%, rgba(107, 182, 255, 0.9) 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(74, 158, 255, 0.4);
+            border-color: #4a9eff;
+        }
+
+        .sidebar-button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        /* PANEL STYLES (All consistent) */
+        .panel {
+            display: none;
+            position: fixed;
+            background: linear-gradient(135deg, rgba(20, 20, 45, 0.95) 0%, rgba(35, 35, 65, 0.95) 100%);
+            border: 2px solid rgba(74, 158, 255, 0.6);
+            border-radius: 12px;
+            padding: 20px;
+            z-index: 500;
+            pointer-events: auto;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            max-height: 80vh;
+            overflow-y: auto;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            min-width: 320px;
+        }
+
+        .panel h2 {
+            color: #4a9eff;
+            margin: 0 0 15px 0;
+            font-size: 18px;
+            text-shadow: 0 2px 8px rgba(74, 158, 255, 0.4);
+            user-select: none;
+        }
+
+        .panel-content {
+            font-size: 12px;
+            color: #b0d4ff;
+            line-height: 1.6;
+        }
+
+        .panel .build-btn {
+            display: block;
+            width: 100%;
+            padding: 10px 12px;
+            margin: 6px 0;
+            background: linear-gradient(135deg, rgba(42, 74, 122, 0.8) 0%, rgba(58, 90, 154, 0.8) 100%);
+            border: 2px solid rgba(74, 158, 255, 0.5);
+            color: #fff;
+            cursor: pointer;
+            border-radius: 6px;
+            font-family: 'Segoe UI', sans-serif;
+            font-size: 11px;
+            transition: all 0.3s;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .panel .build-btn:hover:not(:disabled) {
+            background: linear-gradient(135deg, rgba(74, 158, 255, 0.9) 0%, rgba(107, 182, 255, 0.9) 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(74, 158, 255, 0.4);
+        }
+
+        .panel .build-btn:disabled {
+            opacity: 0.4;
+        }
+
+        .panel .build-btn small {
+            display: block;
+            font-size: 9px;
+            opacity: 0.8;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 8px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, rgba(74, 158, 255, 0.8), rgba(107, 182, 255, 1));
+            transition: width 0.3s;
+            box-shadow: 0 0 8px rgba(74, 158, 255, 0.6);
+        }
+
+        /* FLOATING TEXT */
+        .floating-text {
+            position: absolute;
+            pointer-events: none;
+            font-weight: bold;
+            font-size: 18px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+            animation: floatUp 1.5s ease-out forwards;
+            z-index: 9999;
+        }
+
+        @keyframes floatUp {
+            0% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+
+            100% {
+                opacity: 0;
+                transform: translateY(-100px);
+            }
+        }
+
+        /* SCROLLBARS */
+        #sidebar::-webkit-scrollbar,
+        .panel::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        #sidebar::-webkit-scrollbar-track,
+        .panel::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        #sidebar::-webkit-scrollbar-thumb,
+        .panel::-webkit-scrollbar-thumb {
+            background: rgba(74, 158, 255, 0.4);
+            border-radius: 4px;
+        }
+
+        #sidebar::-webkit-scrollbar-thumb:hover,
+        .panel::-webkit-scrollbar-thumb:hover {
+            background: rgba(74, 158, 255, 0.6);
+        }
+
+        #tooltip {
+            display: none;
+            position: absolute;
+            background: rgba(0, 0, 0, 0.95);
+            padding: 10px 15px;
+            border-radius: 6px;
+            border: 2px solid rgba(74, 158, 255, 0.6);
+            font-size: 11px;
+            pointer-events: none;
+            z-index: 2000;
+            max-width: 200px;
+            color: #b0d4ff;
+        }
+
+        #gameOver {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, rgba(20, 20, 45, 0.95) 0%, rgba(35, 35, 65, 0.95) 100%);
+            padding: 40px;
+            border-radius: 12px;
+            border: 3px solid rgba(255, 107, 107, 0.8);
+            text-align: center;
+            pointer-events: auto;
+            z-index: 1000;
+            min-width: 350px;
+        }
+
+        #gameOver.show {
+            display: block !important;
+        }
+
+        #gameOver h1 {
+            color: rgba(255, 107, 107, 0.9);
+            margin-bottom: 20px;
+            font-size: 32px;
+        }
+
+        #restartBtn {
+            padding: 12px 25px;
+            background: linear-gradient(135deg, rgba(74, 158, 255, 0.8) 0%, rgba(107, 182, 255, 0.8) 100%);
+            border: 2px solid rgba(74, 158, 255, 0.6);
+            color: #fff;
+            cursor: pointer;
+            border-radius: 6px;
+            font-family: 'Segoe UI', sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            margin-top: 20px;
+            transition: all 0.3s;
+        }
+
+        #restartBtn:hover {
+            background: linear-gradient(135deg, rgba(74, 158, 255, 1) 0%, rgba(107, 182, 255, 1) 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(74, 158, 255, 0.4);
+        }
+
+        .stat-separator {
+            width: 1px;
+            height: 40px;
+            background: rgba(74, 158, 255, 0.3);
+        }
+
+        /* Wave warning overlay so it doesn't shift layout */
+        #waveWarning {
+            position: fixed;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 10px 14px;
+            border-radius: 10px;
+            background: rgba(255, 99, 71, 0.9);
+            color: #fff;
+            font-weight: 700;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+            pointer-events: none;
+            display: none;
+            z-index: 200;
+        }
+    </style>
+</head>
+
+<body>
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="ui">
+        <!-- TOP BAR -->
+        <div id="topBar">
+            <div class="topbar-section">
+                <div class="topbar-title">🏢 Tycoon</div>
+                <div
+                    style="font-size: 18px; color: #4a9eff; font-weight: bold; margin-left: 15px; display: flex; align-items: center; gap: 8px;">
+                    <span>Day</span>
+                    <span id="dayValueTop"
+                        style="font-size: 22px; color: #FFD700; text-shadow: 0 0 10px rgba(255, 215, 0, 0.6);">1</span>
+                </div>
+            </div>
+
+            <div class="topbar-section" style="gap: 8px;">
+                <button class="sidebar-button" id="btnPause" title="Pause/Resume" style="min-width: 50px;">⏸️</button>
+                <button class="sidebar-button" id="btnSpeed1" title="Speed 1x" style="min-width: 45px;">1x</button>
+                <button class="sidebar-button" id="btnSpeed2" title="Speed 2x" style="min-width: 45px;">2x</button>
+                <button class="sidebar-button" id="btnSpeed4" title="Speed 4x" style="min-width: 45px;">4x</button>
+                <button class="sidebar-button" id="btnNextDay" title="Next Day" style="min-width: 80px;">⏭️
+                    Next</button>
+            </div>
+
+            <div class="topbar-section" style="gap: 8px;">
+                <button class="sidebar-button" id="btnNewGame" style="min-width: 80px;">📄 New</button>
+                <button class="sidebar-button" id="btnSaveGame" style="min-width: 80px;">💾 Save</button>
+                <button class="sidebar-button" id="btnLoadGame" style="min-width: 80px;">📂 Load</button>
+            </div>
+        </div>
+
+        <!-- MIDDLE SECTION -->
+        <div id="middleSection">
+            <!-- SIDEBAR -->
+            <div id="sidebar">
+                <h2>📋 Menu</h2>
+                <button class="sidebar-button" id="btnMission">📜 Mission</button>
+                <button class="sidebar-button" id="btnMarket">📈 Market</button>
+                <button class="sidebar-button" id="btnBuild">🏗️ Build</button>
+                <button class="sidebar-button" id="btnResearch">🔬 Research</button>
+                <button class="sidebar-button" id="btnQuest">📋 Quest</button>
+                <button class="sidebar-button" id="btnAchievements">🏆 Achievements</button>
+                <button class="sidebar-button" id="btnControls">⌨️ Controls</button>
+                <button class="sidebar-button" id="btnDaily">📆 Daily Goal</button>
+            </div>
+        </div>
+
+        <!-- BOTTOM BAR -->
+        <div id="bottomBar">
+            <div id="statsSection">
+                <div class="stat-group">
+                    <span class="stat-label">Day</span>
+                    <span class="stat-value day" id="dayValue">1</span>
+                </div>
+                <div class="stat-separator"></div>
+                <div class="stat-group">
+                    <span class="stat-label">💰 Gold</span>
+                    <span class="stat-value" style="display:flex;gap:6px;align-items:center;" id="goldWrap">
+                        <span id="gold">100</span>
+                        <span id="goldNext" style="font-size:12px;color:#ff6b6b;"></span>
+                        <span id="goldLow"
+                            style="display:none;padding:2px 6px;border-radius:8px;background:#ff6b6b;color:#fff;font-size:11px;">LOW</span>
+                    </span>
+                </div>
+                <div class="stat-group">
+                    <span class="stat-label">⚡ Energy</span>
+                    <span class="stat-value" style="display:flex;gap:6px;align-items:center;" id="energyWrap">
+                        <span id="energy">50</span>
+                        <span id="energyNext" style="font-size:12px;color:#ff6b6b;"></span>
+                        <span id="energyLow"
+                            style="display:none;padding:2px 6px;border-radius:8px;background:#ff6b6b;color:#fff;font-size:11px;">LOW</span>
+                    </span>
+                </div>
+                <div class="stat-group">
+                    <span class="stat-label">🔨 Materials</span>
+                    <span class="stat-value" style="display:flex;gap:6px;align-items:center;" id="materialsWrap">
+                        <span id="materials">0</span>
+                        <span id="materialsNext" style="font-size:12px;color:#ff6b6b;"></span>
+                        <span id="materialsLow"
+                            style="display:none;padding:2px 6px;border-radius:8px;background:#ff6b6b;color:#fff;font-size:11px;">LOW</span>
+                    </span>
+                </div>
+                <div class="stat-group">
+                    <span class="stat-label">📦 Storage</span>
+                    <span class="stat-value" style="display:flex;gap:6px;align-items:center;" id="storageWrap">
+                        <span id="storage">0/0</span>
+                        <span id="storageWarn"
+                            style="display:none;padding:2px 6px;border-radius:8px;background:#ff6b6b;color:#fff;font-size:11px;">FULL</span>
+                    </span>
+                </div>
+                <div class="stat-group">
+                    <span class="stat-label">📚 Research</span>
+                    <span class="stat-value" style="display:flex;gap:6px;align-items:center;" id="researchWrap">
+                        <span id="research">0</span>
+                        <span id="researchNext" style="font-size:12px;color:#ff6b6b;"></span>
+                    </span>
+                </div>
+                <div class="stat-group">
+                    <span class="stat-label">👥 Workers</span>
+                    <span class="stat-value" id="workers"><span id="freeWorkers">0</span>/<span
+                            id="population">0</span></span>
+                </div>
+                <div class="stat-group">
+                    <span class="stat-label">❤️ Health</span>
+                    <span class="stat-value health" id="health">100</span>
+                </div>
+                <div class="stat-separator"></div>
+                <div class="stat-group">
+                    <span class="stat-label">🕐 Clock</span>
+                    <span class="stat-value" id="dayTimer">06:00</span>
+                </div>
+            </div>
+
+            <div id="logContainer">
+                <div id="gameLog"></div>
+                <button id="logToggle" class="log-toggle" type="button">↗ Expand Log</button>
+            </div>
+        </div>
+
+        <!-- PANELS -->
+        <div id="missionPanel" class="panel">
+            <h2>📜 Mission</h2>
+            <div class="panel-content">
+                <p>Build a thriving empire in this procedurally generated world!</p>
+                <h3 style="color: #4a9eff; margin: 15px 0 8px 0; font-size: 14px;">Survive & Prosper</h3>
+                <p style="font-size: 11px; margin-top: 8px;">Strategic gameplay - no luck required! Manage workers,
+                    trade resources, research technologies, and defend against scheduled enemy waves!</p>
+                <div style="margin-top: 15px; padding: 10px; background: rgba(74, 158, 255, 0.2); border-radius: 5px;">
+                    <strong style="color: #4a9eff;">⏰ Next Wave: Day <span id="nextWaveDay">10</span></strong>
+                </div>
+            </div>
+        </div>
+
+        <div id="marketPanel" class="panel">
+            <h2>📈 Market</h2>
+            <div class="panel-content">
+                <div style="margin: 10px 0;">
+                    <div style="margin: 8px 0;">⚡ Energy: Buy <strong><span id="energyBuyPrice">2</span>g</strong> |
+                        Sell <strong><span id="energySellPrice">1</span>g</strong></div>
+                    <div style="margin: 8px 0;">🔨 Materials: Buy <strong><span
+                                id="materialsBuyPrice">3</span>g</strong> | Sell <strong><span
+                                id="materialsSellPrice">2</span>g</strong></div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px;">
+                    <button class="build-btn" onclick="game.buyResource('energy', 10)">Buy 10⚡</button>
+                    <button class="build-btn" onclick="game.sellResource('energy', 10)">Sell 10⚡</button>
+                    <button class="build-btn" onclick="game.buyResource('materials', 10)">Buy 10🔨</button>
+                    <button class="build-btn" onclick="game.sellResource('materials', 10)">Sell 10🔨</button>
+                </div>
+                <div style="margin-top: 15px; padding-top: 10px; border-top: 1px solid rgba(74, 158, 255, 0.3);">
+                    <h4 style="color: #FFD700; margin: 0 0 10px 0; font-size: 12px;">👷 Workers</h4>
+                    <div
+                        style="display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: center; font-size: 10px;">
+                        <div>⛏️ Miners</div>
+                        <div><span id="minersCount">0</span></div>
+                        <div style="display: flex; gap: 3px;"><button onclick="game.assignWorker('miners')"
+                                class="build-btn" style="padding: 3px 6px; margin: 0;">+</button><button
+                                onclick="game.unassignWorker('miners')" class="build-btn"
+                                style="padding: 3px 6px; margin: 0;">-</button></div>
+                        <div>🌾 Farmers</div>
+                        <div><span id="farmersCount">0</span></div>
+                        <div style="display: flex; gap: 3px;"><button onclick="game.assignWorker('farmers')"
+                                class="build-btn" style="padding: 3px 6px; margin: 0;">+</button><button
+                                onclick="game.unassignWorker('farmers')" class="build-btn"
+                                style="padding: 3px 6px; margin: 0;">-</button></div>
+                        <div>🔬 Researchers</div>
+                        <div><span id="researchersCount">0</span></div>
+                        <div style="display: flex; gap: 3px;"><button onclick="game.assignWorker('researchers')"
+                                class="build-btn" style="padding: 3px 6px; margin: 0;">+</button><button
+                                onclick="game.unassignWorker('researchers')" class="build-btn"
+                                style="padding: 3px 6px; margin: 0;">-</button></div>
+                        <div>🔨 Builders</div>
+                        <div><span id="buildersCount">0</span></div>
+                        <div style="display: flex; gap: 3px;"><button onclick="game.assignWorker('builders')"
+                                class="build-btn" style="padding: 3px 6px; margin: 0;">+</button><button
+                                onclick="game.unassignWorker('builders')" class="build-btn"
+                                style="padding: 3px 6px; margin: 0;">-</button></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="buildPanel" class="panel" style="min-width: 280px;">
+            <h2>🏗️ Build Menu</h2>
+            <div class="panel-content" style="display: grid;">
+                <button class="build-btn" data-type="house">🏠 House<small>💰 40g | 🔨 0m | 👥 +3 pop</small></button>
+                <button class="build-btn" data-type="mine">⛏️ Mine<small>💰 60g | 🔨 5m | 💰 +8/day</small></button>
+                <button class="build-btn" data-type="park">🏞️ Park<small>💰 70g | 🔨 2m | 💰 +2/day</small></button>
+                <button class="build-btn" data-type="farm">🌾 Farm<small>💰 50g | 🔨 3m | ⚡ +5/day</small></button>
+                <button class="build-btn" data-type="warehouse">📦 Warehouse<small>💰 80g | 🔨 8m | 📦 +30
+                        cap</small></button>
+                <button class="build-btn" data-type="tower">🗼 Tower<small>💰 100g | 🔨 10m | 🛡️ +15
+                        def</small></button>
+                <button class="build-btn" data-type="factory">🏭 Factory<small>💰 150g | 🔨 20m | 💰 +15/day | ⚡
+                        -1/day</small></button>
+                <button class="build-btn" data-type="temple">⛪ Temple<small>💰 100g | 🔨 12m | 👥 +4 pop | 🛡️ +8
+                        def</small></button>
+            </div>
+        </div>
+
+        <div id="researchPanel" class="panel">
+            <h2>🔬 Research</h2>
+            <div class="panel-content" id="researchList"></div>
+        </div>
+
+        <div id="questPanel" class="panel">
+            <h2>📋 Quest</h2>
+            <div class="panel-content">
+                <div id="questText" style="margin-bottom: 10px;">Build 5 buildings</div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="questBar" style="width: 0%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="achievementsPanel" class="panel">
+            <h2>🏆 Achievements</h2>
+            <div class="panel-content" id="achievementList"></div>
+        </div>
+
+        <div id="controlsPanel" class="panel" style="min-width: 300px;">
+            <h2>⌨️ Controls</h2>
+            <div class="panel-content">
+                <p><strong>🖱️ Mouse:</strong></p>
+                <p>Left Click: Select/Build</p>
+                <p>Right Click: Cancel</p>
+                <p style="margin-top: 12px;"><strong>⌨️ Keyboard:</strong></p>
+                <p>WASD: Move Camera | Q/E: Rotate</p>
+                <p>P: Pause | ESC: Close Panel</p>
+                <p style="margin-top: 12px;"><strong>🎮 Panel Shortcuts:</strong></p>
+                <p>1: Mission | 2: Market | 3: Build | 4: Research</p>
+                <p>5: Quest | 6: Achievements | 7: Controls | 8: Daily Goal</p>
+                <p style="margin-top: 12px;"><strong>💾 Save/Load:</strong></p>
+                <p>Save: Downloads JSON file to your computer</p>
+                <p>Load: Upload your save file to restore game</p>
+            </div>
+        </div>
+
+        <div id="dailyPanel" class="panel">
+            <h2>📆 Daily Goal</h2>
+            <div class="panel-content">
+                <div id="dailyText" style="margin-bottom: 10px;">Complete today's goal!</div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="dailyBar" style="width: 0%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="gameOver">
+            <h1>💀 EMPIRE FALLEN</h1>
+            <div style="margin: 20px 0; font-size: 14px;">
+                <p>You survived <strong id="finalDay">0</strong> days</p>
+                <p>Peak Gold: <strong id="peakGold">0</strong></p>
+                <p>Buildings Built: <strong id="buildingsBuilt">0</strong></p>
+            </div>
+            <button id="restartBtn">⚔️ New Empire</button>
+        </div>
+
+        <div id="tooltip"></div>
+        <div id="waveWarning"></div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="game.js"></script>
+</body>
+
+</html>

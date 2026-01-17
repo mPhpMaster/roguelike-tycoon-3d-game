@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Roguelike Tycoon 3D - Enhanced Edition</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+        }
+
+        #gameContainer {
+            width: 100%;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #gameCanvas {
+            flex: 1;
+            display: block;
+        }
+
+        #ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* TOP BAR */
+        #topBar {
+            height: 70px;
+            background: linear-gradient(to bottom, rgba(20, 20, 40, 0.98), rgba(26, 26, 46, 0.95));
+            backdrop-filter: blur(12px);
+            border-bottom: 2px solid rgba(74, 158, 255, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            gap: 20px;
+            z-index: 100;
+            pointer-events: auto;
+            flex-shrink: 0;
+        }
+
+        .topbar-section {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .topbar-title {
+            font-size: 24px;
+            color: #4a9eff;
+            text-shadow: 0 2px 8px rgba(74, 158, 255, 0.5);
+            font-weight: bold;
+            user-select: none;
+        }
+
+        /* BOTTOM BAR */
+        #bottomBar {
+            height: auto;
+            min-height: 140px;
+            background: linear-gradient(to top, rgba(20, 20, 40, 0.98), rgba(26, 26, 46, 0.95));
+            backdrop-filter: blur(12px);
+            border-top: 2px solid rgba(74, 158, 255, 0.6);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding: 12px 15px;
+            z-index: 100;
+            pointer-events: auto;
+            flex-shrink: 0;
+        }
+
+        #statsSection {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+            min-width: 400px;
+        }
+
+        .stat-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: #9ab3d4;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #FFD700;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .stat-separator {
+            width: 1px;
+            height: 40px;
+            background: rgba(74, 158, 255, 0.3);
+        }
+
+        /* BUTTON STYLES */
+        .sidebar-button {
+            display: inline-block;
+            padding: 8px 16px;
+            margin: 0 5px;
+            background: linear-gradient(135deg, rgba(42, 74, 122, 0.8) 0%, rgba(58, 90, 154, 0.8) 100%);
+            border: 2px solid rgba(74, 158, 255, 0.5);
+            color: #fff;
+            cursor: pointer;
+            border-radius: 8px;
+            font-family: 'Segoe UI', sans-serif;
+            font-size: 12px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .sidebar-button:hover:not(:disabled) {
+            background: linear-gradient(135deg, rgba(74, 158, 255, 0.9) 0%, rgba(107, 182, 255, 0.9) 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(74, 158, 255, 0.4);
+        }
+
+        .sidebar-button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        /* PANEL */
+        .panel {
+            display: none;
+            position: fixed;
+            background: linear-gradient(135deg, rgba(20, 20, 45, 0.95) 0%, rgba(35, 35, 65, 0.95) 100%);
+            border: 2px solid rgba(74, 158, 255, 0.6);
+            border-radius: 12px;
+            padding: 20px;
+            z-index: 500;
+            pointer-events: auto;
+            max-height: 80vh;
+            overflow-y: auto;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            min-width: 320px;
+        }
+
+        .panel h2 {
+            color: #4a9eff;
+            margin: 0 0 15px 0;
+            font-size: 18px;
+        }
+
+        .panel-content {
+            font-size: 12px;
+            color: #b0d4ff;
+            line-height: 1.6;
+        }
+
+        .build-btn {
+            display: block;
+            width: 100%;
+            padding: 10px 12px;
+            margin: 6px 0;
+            background: linear-gradient(135deg, rgba(42, 74, 122, 0.8) 0%, rgba(58, 90, 154, 0.8) 100%);
+            border: 2px solid rgba(74, 158, 255, 0.5);
+            color: #fff;
+            cursor: pointer;
+            border-radius: 6px;
+            font-size: 11px;
+            transition: all 0.3s;
+        }
+
+        .build-btn:hover:not(:disabled) {
+            background: linear-gradient(135deg, rgba(74, 158, 255, 0.9) 0%, rgba(107, 182, 255, 0.9) 100%);
+            transform: translateY(-2px);
+        }
+
+        .build-btn:disabled {
+            opacity: 0.4;
+        }
+
+        #gameLog {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(74, 158, 255, 0.3);
+            border-radius: 8px;
+            padding: 8px 12px;
+            overflow-y: auto;
+            font-size: 11px;
+            max-height: 90px;
+            display: flex;
+            flex-direction: column-reverse;
+        }
+
+        .log-entry {
+            color: #b0d4ff;
+            margin: 2px 0;
+            padding: 2px 0;
+            border-bottom: 1px solid rgba(74, 158, 255, 0.2);
+            font-size: 10px;
+        }
+
+        .log-entry.error {
+            color: #ff6b6b;
+        }
+
+        .log-entry.success {
+            color: #32CD32;
+        }
+
+        .log-entry.build {
+            color: #4a9eff;
+        }
+
+        #gameOver {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, rgba(20, 20, 45, 0.95) 0%, rgba(35, 35, 65, 0.95) 100%);
+            padding: 40px;
+            border-radius: 12px;
+            border: 3px solid rgba(255, 107, 107, 0.8);
+            text-align: center;
+            pointer-events: auto;
+            z-index: 1000;
+            min-width: 350px;
+        }
+
+        #gameOver.show {
+            display: block !important;
+        }
+
+        #gameOver h1 {
+            color: rgba(255, 107, 107, 0.9);
+            margin-bottom: 20px;
+            font-size: 32px;
+        }
+
+        #restartBtn {
+            padding: 12px 25px;
+            background: linear-gradient(135deg, rgba(74, 158, 255, 0.8) 0%, rgba(107, 182, 255, 0.8) 100%);
+            border: 2px solid rgba(74, 158, 255, 0.6);
+            color: #fff;
+            cursor: pointer;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            margin-top: 20px;
+            transition: all 0.3s;
+        }
+
+        #restartBtn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(74, 158, 255, 0.4);
+        }
+
+        .floating-text {
+            position: absolute;
+            pointer-events: none;
+            font-weight: bold;
+            font-size: 18px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+            animation: floatUp 1.5s ease-out forwards;
+            z-index: 9999;
+        }
+
+        @keyframes floatUp {
+            0% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+
+            100% {
+                opacity: 0;
+                transform: translateY(-100px);
+            }
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                transform: scale(1);
+            }
+
+            50% {
+                transform: scale(1.05);
+            }
+        }
+
+        .stat-value.day {
+            animation: pulse 2s ease-in-out infinite;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        <div id="ui">
+            <!-- TOP BAR -->
+            <div id="topBar">
+                <div class="topbar-section">
+                    <div class="topbar-title">🏢 Roguelike Tycoon 3D</div>
+                    <div style="font-size: 18px; color: #4a9eff; font-weight: bold; margin-left: 15px;">
+                        Day <span id="dayValueTop" style="font-size: 22px; color: #FFD700;">1</span>
+                    </div>
+                </div>
+                <div class="topbar-section">
+                    <button class="sidebar-button" id="btnPause">⏸️ Pause</button>
+                    <button class="sidebar-button" id="btnSpeed1">1x</button>
+                    <button class="sidebar-button" id="btnSpeed2">2x</button>
+                    <button class="sidebar-button" id="btnSpeed4">4x</button>
+                </div>
+                <div class="topbar-section">
+                    <button class="sidebar-button" id="btnNewGame">📄 New</button>
+                    <button class="sidebar-button" id="btnSaveGame">💾 Save</button>
+                    <button class="sidebar-button" id="btnLoadGame">📂 Load</button>
+                </div>
+            </div>
+
+            <!-- BOTTOM BAR -->
+            <div id="bottomBar">
+                <div id="statsSection">
+                    <div class="stat-group">
+                        <span class="stat-label">Day</span>
+                        <span class="stat-value day" id="dayValue">1</span>
+                    </div>
+                    <div class="stat-separator"></div>
+                    <div class="stat-group">
+                        <span class="stat-label">💰 Gold</span>
+                        <span class="stat-value" id="gold">100</span>
+                    </div>
+                    <div class="stat-group">
+                        <span class="stat-label">⚡ Energy</span>
+                        <span class="stat-value" id="energy">50</span>
+                    </div>
+                    <div class="stat-group">
+                        <span class="stat-label">🔨 Materials</span>
+                        <span class="stat-value" id="materials">0</span>
+                    </div>
+                    <div class="stat-group">
+                        <span class="stat-label">📦 Storage</span>
+                        <span class="stat-value" id="storage">0/10</span>
+                    </div>
+                    <div class="stat-group">
+                        <span class="stat-label">❤️ Health</span>
+                        <span class="stat-value" id="health">100</span>
+                    </div>
+                </div>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <span style="font-size: 11px; color: #9ab3d4; text-transform: uppercase; letter-spacing: 1px;">Click
+                        on building types:</span>
+                    <button class="build-btn" style="width: auto;" id="btnHouse">🏠 House (40)</button>
+                    <button class="build-btn" style="width: auto;" id="btnMine">⛏️ Mine (60)</button>
+                    <button class="build-btn" style="width: auto;" id="btnFarm">🌾 Farm (50)</button>
+                    <button class="build-btn" style="width: auto;" id="btnWarehouse">📦 Warehouse (80)</button>
+                    <button class="build-btn" style="width: auto;" id="btnTower">🗼 Tower (100)</button>
+                </div>
+                <div id="gameLog"></div>
+            </div>
+
+            <!-- GAME OVER SCREEN -->
+            <div id="gameOver">
+                <h1>💀 EMPIRE FALLEN</h1>
+                <div style="margin: 20px 0; font-size: 14px;">
+                    <p>You survived <strong id="finalDay">0</strong> days</p>
+                    <p>Peak Gold: <strong id="peakGold">0</strong></p>
+                    <p>Buildings Built: <strong id="buildingsBuilt">0</strong></p>
+                </div>
+                <button id="restartBtn">⚔️ New Game</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // Roguelike Tycoon 3D - Enhanced Edition
+        class RoguelikeTycoon {
+            constructor() {
+                this.scene = null;
+                this.camera = null;
+                this.renderer = null;
+                this.grid = [];
+                this.buildings = [];
+                this.selectedBuildType = null;
+                this.previewBuilding = null;
+
+                this.state = {
+                    day: 1,
+                    gold: 150,
+                    energy: 80,
+                    materials: 30,
+                    research: 0,
+                    population: 5,
+                    health: 100,
+                    storage: 0,
+                    maxStorage: 10,
+                    defense: 0,
+                    peakGold: 100,
+                    buildingsBuilt: 0,
+                    score: 0
+                };
+
+                this.state.maxStorage = Math.max(this.state.maxStorage, this.state.energy + this.state.materials);
+                this.state.storage = Math.min(this.state.energy + this.state.materials, this.state.maxStorage);
+
+                this.floatingTexts = [];
+                this.particles = [];
+                this.gameLog = [];
+                this.buildingAnimations = [];
+                this.isGameOver = false;
+                this.isPaused = false;
+
+                this.buildingTypes = {
+                    house: { cost: 40, materialCost: 0, color: 0x8B4513, height: 1.5, population: 3, name: 'House', icon: '🏠' },
+                    mine: { cost: 60, materialCost: 5, color: 0x808080, height: 2, goldPerDay: 8, name: 'Mine', icon: '⛏️' },
+                    farm: { cost: 50, materialCost: 3, color: 0x90EE90, height: 1, energyPerDay: 5, name: 'Farm', icon: '🌾' },
+                    warehouse: { cost: 80, materialCost: 8, color: 0xFFD700, height: 2.5, storage: 30, name: 'Warehouse', icon: '📦' },
+                    tower: { cost: 100, materialCost: 10, color: 0x4169E1, height: 3, defense: 15, name: 'Tower', icon: '🗼' },
+                };
+
+                this.keys = {};
+                this.dayLengthMs = 60000;
+                this.timeSpeed = 1;
+                this.dayTimerId = null;
+                this.audioContext = null;
+                this.audioEnabled = true;
+
+                this.init();
+                this.generateWorld();
+                this.setupUI();
+                this.startDayTimer();
+                this.animate();
+            }
+
+            init() {
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0x87CEEB);
+                this.scene.fog = new THREE.Fog(0x87CEEB, 20, 50);
+
+                this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+                this.camera.position.set(10, 12, 10);
+                this.camera.lookAt(0, 0, 0);
+
+                const canvas = document.getElementById('gameCanvas');
+                this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.shadowMap.enabled = true;
+
+                const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+                this.scene.add(ambientLight);
+
+                const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+                directionalLight.position.set(10, 20, 10);
+                directionalLight.castShadow = true;
+                directionalLight.shadow.camera.left = -20;
+                directionalLight.shadow.camera.right = 20;
+                directionalLight.shadow.camera.top = 20;
+                directionalLight.shadow.camera.bottom = -20;
+                this.scene.add(directionalLight);
+
+                this.raycaster = new THREE.Raycaster();
+                this.mouse = new THREE.Vector2();
+
+                window.addEventListener('resize', () => this.onWindowResize());
+                canvas.addEventListener('mousemove', (e) => this.onMouseMove(e));
+                canvas.addEventListener('click', (e) => this.onClick(e));
+                canvas.addEventListener('contextmenu', (e) => {
+                    e.preventDefault();
+                    this.cancelBuild();
+                });
+
+                window.addEventListener('keydown', (e) => {
+                    const key = e.key.toLowerCase();
+                    if (this.isGameOver) return;
+                    if (this.isPaused && key !== 'p') return;
+                    this.keys[key] = true;
+                    if (key === 'p') this.togglePause();
+                    if (key === 'escape') this.closeAllWindows();
+                });
+
+                window.addEventListener('keyup', (e) => {
+                    this.keys[e.key.toLowerCase()] = false;
+                });
+
+                try {
+                    this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                } catch (e) {
+                    console.log('Audio not supported');
+                }
+            }
+
+            playSound(frequency = 440, duration = 0.1, type = 'sine', volume = 0.15) {
+                if (!this.audioEnabled || !this.audioContext) return;
+                try {
+                    const oscillator = this.audioContext.createOscillator();
+                    const gainNode = this.audioContext.createGain();
+                    oscillator.connect(gainNode);
+                    gainNode.connect(this.audioContext.destination);
+                    oscillator.frequency.value = frequency;
+                    oscillator.type = type;
+                    gainNode.gain.setValueAtTime(volume, this.audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.001, this.audioContext.currentTime + duration);
+                    oscillator.start(this.audioContext.currentTime);
+                    oscillator.stop(this.audioContext.currentTime + duration);
+                } catch (e) { }
+            }
+
+            generateWorld() {
+                const gridSize = 20;
+                const tileSize = 1;
+
+                for (let x = -gridSize / 2; x < gridSize / 2; x++) {
+                    for (let z = -gridSize / 2; z < gridSize / 2; z++) {
+                        const height = this.noise(x * 0.1, z * 0.1) * 0.3;
+                        const geometry = new THREE.BoxGeometry(tileSize - 0.05, 0.2, tileSize - 0.05);
+                        const color = Math.random() > 0.5 ? 0x3CB371 : 0x228B22;
+                        const material = new THREE.MeshLambertMaterial({ color });
+                        const tile = new THREE.Mesh(geometry, material);
+                        tile.position.set(x * tileSize, height - 0.1, z * tileSize);
+                        tile.receiveShadow = true;
+                        tile.userData = { x, z, occupied: false, height };
+                        this.scene.add(tile);
+                        this.grid.push(tile);
+                    }
+                }
+
+                for (let i = 0; i < 15; i++) {
+                    const x = Math.floor(Math.random() * gridSize - gridSize / 2);
+                    const z = Math.floor(Math.random() * gridSize - gridSize / 2);
+                    const tile = this.getTile(x, z);
+
+                    if (tile && !tile.userData.occupied) {
+                        const geometry = new THREE.DodecahedronGeometry(0.4);
+                        const material = new THREE.MeshLambertMaterial({ color: 0x808080 });
+                        const obj = new THREE.Mesh(geometry, material);
+                        obj.position.set(x, tile.userData.height + 0.4, z);
+                        obj.castShadow = true;
+                        this.scene.add(obj);
+                        tile.userData.occupied = true;
+                    }
+                }
+            }
+
+            noise(x, z) {
+                const n = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+                return (n - Math.floor(n));
+            }
+
+            getTile(x, z) {
+                return this.grid.find(tile => tile.userData.x === x && tile.userData.z === z);
+            }
+
+            setupUI() {
+                const btnPause = document.getElementById('btnPause');
+                const btnSpeed1 = document.getElementById('btnSpeed1');
+                const btnSpeed2 = document.getElementById('btnSpeed2');
+                const btnSpeed4 = document.getElementById('btnSpeed4');
+                const btnNew = document.getElementById('btnNewGame');
+                const btnSave = document.getElementById('btnSaveGame');
+                const btnLoad = document.getElementById('btnLoadGame');
+                const restartBtn = document.getElementById('restartBtn');
+
+                if (btnPause) btnPause.addEventListener('click', () => this.togglePause());
+                if (btnSpeed1) btnSpeed1.addEventListener('click', () => this.setTimeSpeed(1));
+                if (btnSpeed2) btnSpeed2.addEventListener('click', () => this.setTimeSpeed(2));
+                if (btnSpeed4) btnSpeed4.addEventListener('click', () => this.setTimeSpeed(4));
+                if (btnNew) btnNew.addEventListener('click', () => this.restart());
+                if (btnSave) btnSave.addEventListener('click', () => this.saveGame());
+                if (btnLoad) btnLoad.addEventListener('click', () => this.loadGame());
+                if (restartBtn) restartBtn.addEventListener('click', () => this.restart());
+
+                // Building type buttons
+                const btnHouse = document.getElementById('btnHouse');
+                const btnMine = document.getElementById('btnMine');
+                const btnFarm = document.getElementById('btnFarm');
+                const btnWarehouse = document.getElementById('btnWarehouse');
+                const btnTower = document.getElementById('btnTower');
+
+                if (btnHouse) btnHouse.addEventListener('click', () => this.selectBuildType('house'));
+                if (btnMine) btnMine.addEventListener('click', () => this.selectBuildType('mine'));
+                if (btnFarm) btnFarm.addEventListener('click', () => this.selectBuildType('farm'));
+                if (btnWarehouse) btnWarehouse.addEventListener('click', () => this.selectBuildType('warehouse'));
+                if (btnTower) btnTower.addEventListener('click', () => this.selectBuildType('tower'));
+
+                this.updateUI();
+            }
+
+            togglePause() {
+                if (this.isGameOver) return;
+                this.isPaused = !this.isPaused;
+                this.keys = {};
+                this.showNotification(this.isPaused ? '⏸️ Paused' : '▶️ Resumed');
+            }
+
+            setTimeSpeed(speed) {
+                this.timeSpeed = speed;
+                this.showNotification(`⏱️ Speed: ${speed}x`);
+                this.startDayTimer();
+            }
+
+            startDayTimer() {
+                if (this.dayTimerId) clearInterval(this.dayTimerId);
+                this.dayTimerId = setInterval(() => {
+                    if (!this.isPaused && !this.isGameOver) {
+                        this.nextDay();
+                    }
+                }, (this.dayLengthMs / this.timeSpeed) * 1000);
+            }
+
+            addLog(message, type = 'info') {
+                const timestamp = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+                this.gameLog.unshift({ text: `[${timestamp}] ${message}`, type });
+                if (this.gameLog.length > 8) this.gameLog.pop();
+                this.renderGameLog();
+            }
+
+            renderGameLog() {
+                const logEl = document.getElementById('gameLog');
+                if (!logEl) return;
+                logEl.innerHTML = this.gameLog.map(entry => {
+                    let bgColor = '#1a1a2e';
+                    if (entry.type === 'error') bgColor = '#2a0a0a';
+                    if (entry.type === 'success') bgColor = '#0a2a1a';
+                    if (entry.type === 'build') bgColor = '#0a2a1a';
+                    return `<div class="log-entry ${entry.type}" style="background: ${bgColor}; padding: 4px;">${entry.text}</div>`;
+                }).join('');
+            }
+
+            showNotification(message, type = 'info') {
+                this.addLog(message, type);
+            }
+
+            selectBuildType(type) {
+                if (this.selectedBuildType === type) {
+                    this.selectedBuildType = null;
+                    if (this.previewBuilding) {
+                        this.scene.remove(this.previewBuilding);
+                        this.previewBuilding = null;
+                    }
+                } else {
+                    this.selectedBuildType = type;
+                    this.createPreview(type);
+                }
+            }
+
+            createPreview(type) {
+                if (this.previewBuilding) this.scene.remove(this.previewBuilding);
+                const buildType = this.buildingTypes[type];
+                if (!buildType) return;
+                const geometry = new THREE.BoxGeometry(0.8, buildType.height, 0.8);
+                const material = new THREE.MeshLambertMaterial({ color: buildType.color, transparent: true, opacity: 0.6 });
+                this.previewBuilding = new THREE.Mesh(geometry, material);
+                this.scene.add(this.previewBuilding);
+            }
+
+            onMouseMove(event) {
+                const rect = event.target.getBoundingClientRect();
+                this.mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+                this.mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+                if (this.previewBuilding) {
+                    this.raycaster.setFromCamera(this.mouse, this.camera);
+                    const intersects = this.raycaster.intersectObjects(this.grid);
+                    if (intersects.length > 0) {
+                        const tile = intersects[0].object;
+                        const buildType = this.buildingTypes[this.selectedBuildType];
+                        this.previewBuilding.position.set(tile.position.x, tile.userData.height + buildType.height / 2, tile.position.z);
+                        const canBuild = !tile.userData.occupied && this.state.gold >= buildType.cost;
+                        this.previewBuilding.material.color.setHex(canBuild ? buildType.color : 0xff0000);
+                    }
+                }
+            }
+
+            onClick(event) {
+                if (!this.selectedBuildType) return;
+                this.raycaster.setFromCamera(this.mouse, this.camera);
+                const intersects = this.raycaster.intersectObjects(this.grid);
+                if (intersects.length > 0) {
+                    const tile = intersects[0].object;
+                    this.placeBuilding(this.selectedBuildType, tile);
+                }
+            }
+
+            placeBuilding(type, tile) {
+                const buildType = this.buildingTypes[type];
+                if (tile.userData.occupied || this.state.gold < buildType.cost) {
+                    this.playSound(200, 0.12);
+                    return;
+                }
+
+                this.state.gold -= buildType.cost;
+                this.state.materials -= (buildType.materialCost || 0);
+                this.state.buildingsBuilt++;
+
+                const geometry = new THREE.BoxGeometry(0.8, buildType.height, 0.8);
+                const material = new THREE.MeshLambertMaterial({ color: buildType.color });
+                const building = new THREE.Mesh(geometry, material);
+                building.position.set(tile.position.x, tile.userData.height + buildType.height / 2, tile.position.z);
+                building.castShadow = true;
+                building.receiveShadow = true;
+                building.userData = { type, tile, level: 1 };
+
+                this.scene.add(building);
+                this.buildings.push(building);
+                this.addLog(`Built ${buildType.icon} ${buildType.name}`, 'build');
+
+                this.createParticles(tile.position.x, tile.userData.height + buildType.height / 2, tile.position.z, buildType.color);
+                this.playSound(600, 0.15, 'triangle');
+                tile.userData.occupied = true;
+
+                this.updateUI();
+                this.cancelBuild();
+            }
+
+            createParticles(x, y, z, color, count = 20) {
+                for (let i = 0; i < count; i++) {
+                    const size = 0.03 + Math.random() * 0.04;
+                    const geometry = new THREE.SphereGeometry(size);
+                    const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8 });
+                    const particle = new THREE.Mesh(geometry, material);
+                    particle.position.set(x, y, z);
+                    particle.velocity = {
+                        x: (Math.random() - 0.5) * 0.25,
+                        y: Math.random() * 0.35 + 0.1,
+                        z: (Math.random() - 0.5) * 0.25
+                    };
+                    particle.life = 1;
+                    this.scene.add(particle);
+                    this.particles.push(particle);
+                }
+            }
+
+            showFloatingText(text, x, y, z, color = '#fff') {
+                const ft = { text, x, y, z, color, life: 1.5, velocity: 0.02 };
+                this.floatingTexts.push(ft);
+            }
+
+            updateFloatingTexts() {
+                for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+                    const ft = this.floatingTexts[i];
+                    ft.life -= 0.016;
+                    ft.y += ft.velocity;
+
+                    if (ft.life <= 0) {
+                        this.floatingTexts.splice(i, 1);
+                        continue;
+                    }
+
+                    const vector = new THREE.Vector3(ft.x, ft.y, ft.z);
+                    vector.project(this.camera);
+                    const x = (vector.x * 0.5 + 0.5) * window.innerWidth;
+                    const y = (-vector.y * 0.5 + 0.5) * window.innerHeight;
+
+                    let element = document.getElementById(`ft-${i}`);
+                    if (!element) {
+                        element = document.createElement('div');
+                        element.id = `ft-${i}`;
+                        element.className = 'floating-text';
+                        element.style.color = ft.color;
+                        element.textContent = ft.text;
+                        document.getElementById('ui').appendChild(element);
+                    }
+
+                    element.style.left = x + 'px';
+                    element.style.top = y + 'px';
+                    element.style.opacity = ft.life / 1.5;
+
+                    if (ft.life <= 0) element.remove();
+                }
+            }
+
+            cancelBuild() {
+                this.selectedBuildType = null;
+                if (this.previewBuilding) {
+                    this.scene.remove(this.previewBuilding);
+                    this.previewBuilding = null;
+                }
+            }
+
+            nextDay() {
+                this.state.day++;
+
+                let incomeGold = 0;
+                let incomeEnergy = 0;
+
+                this.buildings.forEach(b => {
+                    const type = this.buildingTypes[b.userData.type];
+                    if (type.goldPerDay) incomeGold += type.goldPerDay;
+                    if (type.energyPerDay) incomeEnergy += type.energyPerDay;
+                });
+
+                this.state.gold += incomeGold;
+                this.state.energy += incomeEnergy;
+
+                const foodCost = Math.floor(this.state.population / 2);
+                this.state.energy -= foodCost;
+
+                if (this.state.energy < 0) {
+                    this.state.health -= 20;
+                    this.showNotification(`⚠️ Starvation! -20 HP`, 'error');
+                }
+
+                this.state.storage = Math.min(this.state.energy + this.state.materials, this.state.maxStorage);
+                this.state.peakGold = Math.max(this.state.peakGold, this.state.gold);
+
+                if (this.state.health <= 0) {
+                    this.gameOver();
+                }
+
+                this.updateUI();
+                this.addLog(`━━━ Day ${this.state.day} ━━━`, 'info');
+            }
+
+            updateUI() {
+                const update = (id, value) => {
+                    const el = document.getElementById(id);
+                    if (el) el.textContent = value;
+                };
+
+                update('day', this.state.day);
+                update('dayValue', this.state.day);
+                update('dayValueTop', this.state.day);
+                update('gold', this.state.gold);
+                update('energy', this.state.energy);
+                update('materials', this.state.materials);
+                update('health', this.state.health);
+                update('storage', `${this.state.storage}/${this.state.maxStorage}`);
+            }
+
+            gameOver() {
+                this.isGameOver = true;
+                document.getElementById('finalDay').textContent = this.state.day;
+                document.getElementById('peakGold').textContent = this.state.peakGold;
+                document.getElementById('buildingsBuilt').textContent = this.state.buildingsBuilt;
+                document.getElementById('gameOver').classList.add('show');
+
+                this.particles.forEach(p => this.scene.remove(p));
+                this.particles = [];
+                this.floatingTexts = [];
+                this.buildingAnimations.forEach(p => this.scene.remove(p));
+                this.buildingAnimations = [];
+
+                if (this.dayTimerId) clearInterval(this.dayTimerId);
+            }
+
+            saveGame() {
+                try {
+                    const saveData = {
+                        state: this.state,
+                        buildings: this.buildings.map(b => ({
+                            type: b.userData.type,
+                            level: b.userData.level,
+                            pos: { x: b.position.x, y: b.position.y, z: b.position.z }
+                        })),
+                        gameLog: this.gameLog,
+                        savedAt: new Date().toISOString()
+                    };
+
+                    const dataStr = JSON.stringify(saveData, null, 2);
+                    const dataBlob = new Blob([dataStr], { type: 'application/json' });
+                    const url = URL.createObjectURL(dataBlob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `tycoon-save-day${this.state.day}.json`;
+                    link.click();
+                    URL.revokeObjectURL(url);
+
+                    this.showNotification('💾 Game Saved!', 'success');
+                } catch (e) {
+                    this.showNotification('❌ Save Failed', 'error');
+                }
+            }
+
+            loadGame() {
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = '.json';
+                input.onchange = (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        try {
+                            const data = JSON.parse(event.target.result);
+                            this.state = data.state;
+                            this.gameLog = data.gameLog || [];
+
+                            this.buildings.forEach(b => this.scene.remove(b));
+                            this.buildings = [];
+                            this.particles.forEach(p => this.scene.remove(p));
+                            this.particles = [];
+
+                            if (data.buildings) {
+                                data.buildings.forEach(buildData => {
+                                    const buildType = this.buildingTypes[buildData.type];
+                                    if (buildType) {
+                                        const geo = new THREE.BoxGeometry(1, buildType.height, 1);
+                                        const mat = new THREE.MeshLambertMaterial({ color: buildType.color });
+                                        const mesh = new THREE.Mesh(geo, mat);
+                                        mesh.position.set(buildData.pos.x, buildData.pos.y, buildData.pos.z);
+                                        mesh.castShadow = true;
+                                        mesh.receiveShadow = true;
+                                        mesh.userData = { type: buildData.type, level: buildData.level };
+                                        this.scene.add(mesh);
+                                        this.buildings.push(mesh);
+                                    }
+                                });
+                            }
+
+                            this.renderGameLog();
+                            this.updateUI();
+                            this.showNotification('📂 Game Loaded!', 'success');
+                        } catch (e) {
+                            this.showNotification('❌ Load Failed', 'error');
+                        }
+                    };
+                    reader.readAsText(file);
+                };
+                input.click();
+            }
+
+            restart() {
+                if (this.dayTimerId) clearInterval(this.dayTimerId);
+
+                this.isGameOver = false;
+                this.isPaused = false;
+                document.getElementById('gameOver').classList.remove('show');
+
+                this.buildings.forEach(b => this.scene.remove(b));
+                this.buildings = [];
+                this.grid.forEach(t => this.scene.remove(t));
+                this.grid = [];
+                this.particles.forEach(p => this.scene.remove(p));
+                this.particles = [];
+                this.floatingTexts = [];
+                this.buildingAnimations.forEach(p => this.scene.remove(p));
+                this.buildingAnimations = [];
+                this.gameLog = [];
+
+                this.state = {
+                    day: 1,
+                    gold: 150,
+                    energy: 80,
+                    materials: 30,
+                    research: 0,
+                    population: 5,
+                    health: 100,
+                    storage: 0,
+                    maxStorage: 10,
+                    defense: 0,
+                    peakGold: 100,
+                    buildingsBuilt: 0,
+                    score: 0
+                };
+
+                this.state.maxStorage = Math.max(this.state.maxStorage, this.state.energy + this.state.materials);
+
+                this.generateWorld();
+                this.updateUI();
+                this.startDayTimer();
+                this.addLog('🎮 New Game Started!', 'success');
+            }
+
+            closeAllWindows() {
+                // Placeholder for future window management
+            }
+
+            updateCamera() {
+                const speed = 0.2;
+                const rotateSpeed = 0.03;
+
+                if (this.keys['w']) this.camera.position.z -= speed;
+                if (this.keys['s']) this.camera.position.z += speed;
+                if (this.keys['a']) this.camera.position.x -= speed;
+                if (this.keys['d']) this.camera.position.x += speed;
+
+                if (this.keys['q']) {
+                    const x = this.camera.position.x;
+                    const z = this.camera.position.z;
+                    this.camera.position.x = x * Math.cos(rotateSpeed) - z * Math.sin(rotateSpeed);
+                    this.camera.position.z = x * Math.sin(rotateSpeed) + z * Math.cos(rotateSpeed);
+                }
+
+                if (this.keys['e']) {
+                    const x = this.camera.position.x;
+                    const z = this.camera.position.z;
+                    this.camera.position.x = x * Math.cos(-rotateSpeed) - z * Math.sin(-rotateSpeed);
+                    this.camera.position.z = x * Math.sin(-rotateSpeed) + z * Math.cos(-rotateSpeed);
+                }
+
+                this.camera.lookAt(0, 0, 0);
+            }
+
+            onWindowResize() {
+                this.camera.aspect = window.innerWidth / window.innerHeight;
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+
+            animate() {
+                requestAnimationFrame(() => this.animate());
+
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.position.x += p.velocity.x;
+                    p.position.y += p.velocity.y;
+                    p.position.z += p.velocity.z;
+                    p.velocity.y -= 0.01;
+                    p.life -= 0.02;
+                    p.material.opacity = p.life;
+
+                    if (p.life <= 0) {
+                        this.scene.remove(p);
+                        this.particles.splice(i, 1);
+                    }
+                }
+
+                this.updateFloatingTexts();
+                this.updateCamera();
+                this.renderer.render(this.scene, this.camera);
+            }
+        }
+
+        // Initialize game
+        let game;
+        window.addEventListener('DOMContentLoaded', () => {
+            game = new RoguelikeTycoon();
+        });
+    </script>
+</body>
+
+</html>
